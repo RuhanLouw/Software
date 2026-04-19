@@ -1,0 +1,202 @@
+﻿@page "/"
+@using ASA110_Test_Jig.Orchestrator_s;
+@using Core.Constants;
+@using Core.Helpers;
+@using Blazored.Toast
+@using Blazored.Toast.Configuration
+@using System.Net.NetworkInformation
+@using Blazored.Toast.Services;
+@using ASA110_Test_Jig.Services;
+@using EFDataAccessLibrary.Enums;
+@using Serilog;
+@using System.Device.Gpio;
+@inject NavigationManager NavManager
+@inject IJSRuntime JsRuntime
+@inject IToastService ToastService
+@inject UserService userService;
+@inject ILogger<Index> _logger;
+@inject GPIOOrchestrator _gpioOrchestrator;
+@implements IDisposable
+
+<link href="ASA110_Test_Jig.styles.css" rel="stylesheet">
+
+<div class="">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <div class="h-100 d-flex align-items-center justify-content-center">
+        <img class="img-fluid" style="width:12%" src="/css/Images/Logo/Amber-IOT-Logo.png" />
+        <div class="h1">DSC01: Discovery SVR Test Jig  (v3.3 2026)</div>
+        <BlazoredToasts Position="ToastPosition.BottomRight" 
+                        Timeout="8"
+                        WarningIcon="warning"
+                        ShowCloseButton="false"
+                        MaxToastCount="5"
+                        RemoveToastsOnNavigation="true"
+                        PauseProgressOnHover="true" />
+    </div>
+</div>
+<div class="row d-flex align-items-center justify-content-center">
+    <div class="col-md-4 mx-auto">
+        <div class="me-lg-auto mt-2 h3">Login</div>
+        <div>
+            <div class="form-outline mb-4">
+                <input type="text" autoComplete="off" id="Username" @bind=Username class="form-control" />
+                <label class="form-label" for="Username">Username</label>
+            </div>
+
+            <div class="form-outline mb-4">
+                <input type="password" autoComplete="off" id="Password" @bind=Password class="form-control" />
+                <label class="form-label" for="Password">Password</label>
+            </div>
+
+            <div class="form-outline mb-4">
+                <button id="submit" @onclick="Login" class="btn-primary btn">Submit</button>
+            </div>
+
+            <div class="container-fluid fixed-bottom mb-3 ml-3">
+                <div class="btn-group" role="group">
+                    <!-- <button type="button" @onclick="reboot" class="btn btn-warning mx-2 rounded-1">Reboot</button> -->
+                    <button type="button" @onclick="shutdown" class="btn btn-danger mx-2 rounded-1">Shut down</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+@code {
+
+    string? Username;
+    string? Password;
+    private bool isConnected = true;
+    private volatile bool networkConnectionSentinalValue = true;
+    private bool connectionMonitoringStarted = false;
+    private Task? connectionMonitoringTask;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Old behavior retained for traceability:
+        // this code ran after every render and spawned a new background monitor loop each time.
+        // _gpioOrchestrator.EnableInternalUSBPower();
+        // Task monitoringTask = Task.Run(() => StartMonitoringConnection());
+
+        if (firstRender && !connectionMonitoringStarted)
+        {
+            connectionMonitoringStarted = true;
+            _gpioOrchestrator.EnableInternalUSBPower();
+            connectionMonitoringTask = Task.Run(() => StartMonitoringConnection());
+        }
+
+        await Task.CompletedTask;
+    }
+
+    public async Task Login()
+    {
+        try
+        {
+            if (Username is not null && Password is not null)
+            {
+                // Old behavior retained for traceability:
+                // this navigated to /Test before checking whether authentication succeeded.
+                // var temp = await userService.LogUserIn(Username, Password);
+                // NavManager.NavigateTo("/Test", true);
+                // networkConnectionSentinalValue = false;
+                //
+                // if (temp == UserTypes.Unkown)
+                // {
+                //     ToastService.ShowError("Incorrect username or password");
+                //     Password = "";
+                // }
+                // else
+                // {
+                //     if (temp == UserTypes.TestUser)
+                //     {
+                //         NavManager.NavigateTo("/Test", true);
+                //         networkConnectionSentinalValue = false;
+                //     }
+                //     else
+                //     {
+                //         NavManager.NavigateTo("/CreateUser", true);
+                //         networkConnectionSentinalValue = false;
+                //     }
+                // }
+
+                var temp = await userService.LogUserIn(Username, Password);
+
+                if (temp == UserTypes.Unkown)
+                {
+                    ToastService.ShowError("Incorrect username or password");
+                    Password = "";
+                }
+                else
+                {
+                    if (temp == UserTypes.TestUser)
+                    {
+                        networkConnectionSentinalValue = false;
+                        NavManager.NavigateTo("/Test", true);
+                    }
+                    else
+                    {
+                        networkConnectionSentinalValue = false;
+                        NavManager.NavigateTo("/CreateUser", true);
+                    }
+                }
+            }
+            else
+            {
+                ToastService.ShowWarning("Please enter a username and password");
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError($"Error occurred while logging in: {ex.Message}");
+            ToastService.ShowError("Unknown error occurred");
+        }
+    }
+
+
+    public void shutdown()
+    {
+        _gpioOrchestrator.DisableSystemFans();
+        OSHelper.Shutdown();
+    }
+
+    private async Task<bool> IsNetworkConnectedAsync()
+    {
+        try
+        {
+            using (var ping = new Ping())
+            {
+                var result = await ping.SendPingAsync("8.8.8.8");
+                return (result.Status == IPStatus.Success);
+            }
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public async Task StartMonitoringConnection()
+    {
+        while (networkConnectionSentinalValue)
+        {
+            bool isConnectedNow = await IsNetworkConnectedAsync();
+
+            if (isConnectedNow && !isConnected)
+            {
+                isConnected = true;
+                ToastService.ShowInfo("Network connection is available");
+            }
+            else if (!isConnectedNow && isConnected)
+            {
+                isConnected = false;
+                ToastService.ShowWarning("Network connection lost");
+            }
+            await Task.Delay(TimeSpan.FromSeconds(5));
+        }
+    }
+
+    public void Dispose()
+    {
+        networkConnectionSentinalValue = false;
+    }
+
+}

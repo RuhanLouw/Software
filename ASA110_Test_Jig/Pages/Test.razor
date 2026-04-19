@@ -1,0 +1,295 @@
+﻿@page "/Test"
+@using ASA110_Test_Jig.Orchestrator_s;
+@using ASA110_Test_Jig.Services;
+@using ASA110_Test_Jig.Startup_Procedures;
+@using Blazored.Toast
+@using Blazored.Toast.Configuration;
+@using Blazored.Toast.Services;
+@using Core.Constants;
+@using System.Text;
+@using Core.Classes;
+@using Core.Helpers;
+@using EFDataAccessLibrary.DataAccess;
+@using Serilog;
+@using System.Windows;
+@inject NavigationManager NavManager
+@inject IJSRuntime JsRuntime
+@using EFDataAccessLibrary.Enums;
+@using System.Device.Gpio;
+@using System.Diagnostics;
+@inject IConfiguration configuration;
+@inject IToastService ToastService
+@inject TestOrchestrator testOrchestrator;
+@inject TunePCB pcbTuner;
+@inject ILogger<Test> _logger;
+@inject GPIOOrchestrator _gpioOrchestrator;
+@inject UserService userService;
+@using Microsoft.Extensions.Options;
+@using Core.ConfigurationData.TestConfiguration;
+@inject IOptions<FilePaths> FilePathsOptions;
+@*@implements IAsyncDisposable*@
+
+<link href="/ASA110_Test_Jig.styles.css" rel="stylesheet">
+@*<link href="/css/TestJig.css" rel="stylesheet">*@
+
+<button class="btn-secondary btn btn-l justify-content-end" style="margin-left:2vw;margin-top:1vw" onclick="@LogOut">Log out</button>
+<div class="">
+    <div class="h-50 d-flex align-items-center justify-content-center">
+        <img class="img-fluid" style="width:9%" src="/css/Images/Logo/Amber-IOT-Logo.png" />
+        <div class="h1">DSC01: Discovery SVR Test Jig  (v3.3 2026)</div>
+        <BlazoredToasts Position="ToastPosition.BottomRight"
+                        Timeout="8"
+                        WarningIcon="warning"
+                        ShowCloseButton="false"
+                        MaxToastCount="5"
+                        RemoveToastsOnNavigation="true"
+                        PauseProgressOnHover="true" />
+    </div>
+</div>
+<br>
+<div class="h3"></div>
+<br>
+<div class="testsContainer" style="width:90%;margin:auto">
+    <table class="table table-bordered">
+        <thead class="thead-dark">
+            <th style="width: 30%" scope="col">
+            <div>Test Point</div>
+        </th>
+            <th style="width: 20%" scope="col">
+            <div>Expected Output</div>
+        </th>
+        <th style="width: 38%" scope="col">
+            <div>Output</div>
+        </th>
+            <th style="width: 12%" scope="col">
+            <div>Status</div>
+        </th>
+        @foreach (var item in tests)
+        {
+            <tr>
+                <td>
+                    <div>
+                        @item.TestName
+                    </div>
+                </td>
+                <td>
+                    <div>
+                        @item.ExpectedOutcome
+                    </div>
+                </td>
+                <td>
+                    <div>
+                        @item.Result
+                    </div>
+                </td>
+                <td>
+                    @if (item.TestStatus == TestStatus.Passed)
+                    {
+                        <div style="color:green">
+                            Success
+                        </div>
+                    }
+                    else if (item.TestStatus == TestStatus.Failed)
+                    {
+                        <div style="color:red">
+                            Failed
+                        </div>
+                    }
+                    else if (item.TestStatus == TestStatus.Running)
+                    {
+                        <div style="color:orange">
+                            Pending
+                        </div>
+                    }
+                    else
+                    {
+                        <div style="color: grey">
+                            Incomplete
+                        </div>
+                    }
+                </td>
+            </tr>
+        }
+        </thead>
+    </table>
+    <br />
+    <br />
+</div>
+
+@code
+{
+    private List<TestResultDTO> tests = new List<TestResultDTO>();
+    private static volatile bool stopThread = false;
+    private volatile bool firstTimeRender = true;
+
+    private string deviceFirmwarePath = "";
+
+    protected override void OnInitialized()
+    {
+        var fullPath = FilePathsOptions.Value.DeviceFirmware;
+        deviceFirmwarePath = Path.GetFileName(fullPath); // Extracts just the file name
+
+
+        _logger.LogInformation($"File in use {deviceFirmwarePath}");
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Old behavior retained for traceability:
+        // if (!UserService.GetSignInStatus())
+        if (!userService.GetSignInStatus())
+        {
+            stopThread = true;
+            NavManager.NavigateTo("/", true);
+            return;
+        }
+
+        if (firstTimeRender)
+        {
+            firstTimeRender = false;
+            _logger.LogInformation("Test page initialized");
+            tests = testOrchestrator.Initialize();
+
+            // Refresh the UI to reflect changes
+            await InvokeAsync(StateHasChanged);
+
+            // Start the monitoring thread
+            stopThread = false;
+            var monitoringTask = Task.Run(() => monitorGPIO());
+            await monitoringTask;
+        }
+    }
+
+    private async Task UpdateTestsAsync(List<TestResultDTO> newTests)
+    {
+        tests = newTests;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    public void LogOut()
+    {
+        // Old behavior retained for traceability:
+        // UserService.signUserOut();
+        userService.SignUserOut();
+        stopThread = true;
+        NavManager.NavigateTo("/", true);
+    }
+
+    public async Task monitorGPIO()
+    {
+        _logger.LogInformation("Tuning the internal RF board");
+        ToastService.ShowWarning("Tuning the internal RF board, please wait untill the tuning has completed");
+        if (await pcbTuner.Tune())
+        {
+            _logger.LogInformation("Internal PCB tuned");
+            ToastService.ShowInfo("Internal PCB has been tuned");
+        }
+        else
+        {
+            // Old behavior retained for traceability:
+            // a tune failure terminated the entire application process.
+            // _logger.LogError("Unable to tune the internal PCB");
+            // Environment.Exit(-1);
+
+            _logger.LogError("Unable to tune the internal PCB");
+            ToastService.ShowError("Unable to tune the internal PCB. Test run aborted.");
+            SharedStates.TestRunning = false;
+            stopThread = true;
+            return;
+        }
+
+        Stopwatch timer = new Stopwatch();
+        try
+        {
+            _logger.LogInformation("Started monitoring the lid switch");
+            _gpioOrchestrator.EnableLidSwithToListen();
+            var startingValue = _gpioOrchestrator.GetLidSwithValue();
+            _logger.LogInformation("");
+
+            //Wait for the lids initial value to change
+            while (_gpioOrchestrator.GetLidSwithValue() == startingValue)
+            {
+                _logger.LogDebug("The lid swith is still in the same position");
+                Thread.Sleep(200);
+            }
+
+            while (!stopThread)
+            {
+                _logger.LogDebug("Test initialized");
+                var value = _gpioOrchestrator.GetLidSwithValue();
+                if (value == PinValue.Low)
+                {
+                    _logger.LogDebug("Lid swith pin is low starting test");
+                    //Start the test timer
+                    timer.Restart();
+
+                    SharedStates.TestRunning = true;
+                    //Create a new GUID to start the testing
+                    var testID = Guid.NewGuid();
+
+                    _logger.LogDebug("Test guid created: {0}", testID);
+                    for (int i = 0; i < tests.ToArray().Length; i++)
+                    {
+                        _logger.LogInformation("Starting test: {0}", tests.ToArray()[i].TestName);
+                        tests.ToArray()[i].TestStatus = TestStatus.Running;
+                        await InvokeAsync(StateHasChanged);
+
+                        //Run each test and update the test results as the tests are completed
+                        // Old behavior retained for traceability:
+                        // var testresult = await testOrchestrator.RunTest(tests.ToArray()[i], testID, UserService.GetID());
+                        var testresult = await testOrchestrator.RunTest(tests.ToArray()[i], testID, userService.GetID());
+                        tests.ToArray()[i] = testresult;
+
+                        if (tests.ToArray()[i].Tests == EFDataAccessLibrary.Enums.Tests.CheckForSerialNumberExistance ||
+                            tests.ToArray()[i].Tests == EFDataAccessLibrary.Enums.Tests.SerialNumberAssignment ||
+                            tests.ToArray()[i].Tests == EFDataAccessLibrary.Enums.Tests.FFODisableReadOutProtection)
+                        {
+                            //Set the serial number between the tests
+                            foreach (var test in tests)
+                            {
+                                test.SerialNumber = tests.ToArray()[i].SerialNumber;
+                                test.Pac = tests.ToArray()[i].Pac;
+                                test.Key = tests.ToArray()[i].Key;
+                            }
+                        }
+
+                        await InvokeAsync(StateHasChanged);
+                        if (testresult.TestStatus != TestStatus.Passed)
+                        {
+                            //Test has failed
+                            await InvokeAsync(StateHasChanged);
+                            ToastService.ShowError("Device failed");
+                            break;
+                        }
+
+                        if (tests.ToArray()[i].TestName == tests.Last().TestName && testresult.TestStatus == TestStatus.Passed)
+                        {
+                            ToastService.ShowSuccess($"Tests complete in: {timer.Elapsed}");
+                        }
+                    }
+                    _logger.LogInformation($"Total test time: {timer.Elapsed}");
+
+                    SharedStates.TestRunning = false;
+                    //Wait for the lid to be opened before resetting the UI
+                    while (_gpioOrchestrator.GetLidSwithValue() == PinValue.Low)
+                    {
+                        Thread.Sleep(500);
+                    }
+                    tests = testOrchestrator.Initialize();
+                    await InvokeAsync(StateHasChanged);
+                }
+                else
+                {
+                    Thread.Sleep(500);
+                }
+            }
+            stopThread = false;
+            SharedStates.GPIOMonitoringTask = false;
+            _logger.LogInformation("Monitor GPIO thread stopped");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex.ToString());
+        }
+    }
+}

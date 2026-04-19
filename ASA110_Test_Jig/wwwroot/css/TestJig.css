@@ -1,0 +1,136 @@
+﻿.body {
+    margin: 20px;
+}
+
+.navbar {
+    background-color: gray;
+    display: flex;
+    width: 100%;
+    height: 3vw;
+}
+
+.h1 {
+    color: white;
+    font-size: 1.2vw;
+    padding-top: 0.6vw;
+    padding-left: 1vw;
+    width: 10%;
+    flex-direction: left;
+}
+
+.buttonLogout {
+    border-style: none;
+    color: white;
+    background-color: grey;
+    height: 3vw;
+    width: 10%;
+    flex-direction: right;
+    margin-left: 80%;
+}
+
+    .buttonLogout:hover {
+        background-color: white;
+        color: black;
+    }
+
+.testsContainer {
+    width: 80%;
+    padding-left: 10%;
+    margin-bottom: 5vw;
+}
+
+table, th, td {
+    border: 1.2px solid grey;
+    border-collapse: collapse;
+}
+
+.table {
+    margin-top: 2vw;
+    border: 1px gray;
+    width: 100%;
+}
+
+.tableHeadings {
+    text-align: center;
+    font-size: 2vw;
+    padding-top: 1vw;
+    padding-bottom: 1vw;
+    font-family: Arial, Helvetica, sans-serif;
+}
+
+.tablerow {
+    height: 2vw;
+}
+
+.tableNameCol {
+    width: 30%;
+}
+
+.tableStatusCol {
+    width: 20%;
+}
+
+.testpoint {
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 1.5vw;
+    padding-left: 2vw;
+}
+
+.statusOK {
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 1.5vw;
+    color: green;
+    padding-left: 2vw;
+}
+
+.statusNotOk {
+    color: red;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 1.5vw;
+    padding-left: 2vw;
+}
+
+.statusUnknown {
+    color: gray;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 1.5vw;
+    padding-left: 2vw;
+}
+
+.Input {
+    color: black;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 1.5vw;
+    padding-left: 2vw;
+}
+
+.Output {
+    color: black;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 1.5vw;
+    padding-left: 2vw;
+}
+
+.buttoncontainer {
+    height: 3vw;
+    width: 10%;
+    margin-top: 1vw;
+    margin-left: 90%;
+}
+
+.testbutton {
+    border-style: none;
+    background-color: grey;
+    color: white;
+    font-size: 1.3vw;
+    width: 100%;
+    height: 3vw;
+}
+
+    .testbutton:hover {
+        border-color: black;
+        border-width: 1px;
+        border-style: solid;
+        background-color: white;
+        color: black;
+    }

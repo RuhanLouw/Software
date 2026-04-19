@@ -1,0 +1,23 @@
+﻿@using Blazored.Toast
+@using Blazored.Toast.Configuration;
+@inherits LayoutComponentBase
+
+<PageTitle>ASA110_Test_Jig</PageTitle>
+<div class="page">
+    @*<div class="sidebar">
+    <NavMenu />
+    </div>*@
+
+    <main>
+        <article class="content px-4">
+            <BlazoredToasts Position="ToastPosition.BottomRight"
+                            Timeout="5"
+                            WarningIcon="warning"
+                            ShowCloseButton="false"
+                            MaxToastCount="5"
+                            RemoveToastsOnNavigation="true"
+                            PauseProgressOnHover="true" />
+            @Body
+        </article>
+    </main>
+</div>

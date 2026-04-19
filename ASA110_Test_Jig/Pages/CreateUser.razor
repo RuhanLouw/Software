@@ -1,0 +1,166 @@
+﻿@page "/CreateUser"
+@using ASA110_Test_Jig.Services;
+@using Blazored.Toast
+@using Blazored.Toast.Configuration
+@using Blazored.Toast.Services;
+@using EFDataAccessLibrary.Models;
+@using Core.Helpers;
+@inject NavigationManager NavManager
+@inject NavigationManager NavManager
+@inject IJSRuntime JsRuntime
+@inject IToastService ToastService
+@inject UserService userService;
+
+
+<link href="ASA110_Test_Jig.styles.css" rel="stylesheet">
+<link href="_content/Blazored.Toast/Blazored.Toast.bundle.scp.css" rel="stylesheet">
+<div style="width:90%; margin:auto; margin-top:3%">
+    <div class="container-fluid fixed-top mb-3 ml-3">
+        <div class="btn-group" role="group">
+            <!-- <button type="button" @onclick="reboot" class="btn btn-warning mx-2 rounded-1">Reboot</button> -->
+            <button type="button" @onclick="KillChromium" class="btn btn-danger mx-2 rounded-1">Kill Chromium</button>
+        </div>
+    </div>
+    <button class="btn-secondary btn justify-content-end" @onclick="LogOut">Log out</button>
+    <div class="">
+        <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+        <div class="h-100 d-flex align-items-center justify-content-center">
+            <img class="img-fluid" style="width:12%" src="/css/Images/Logo/Amber-IOT-Logo.png" />
+            <div class="h1">DSC01: Discovery SVR Test Jig  (v3.3 2026)</div>
+            <BlazoredToasts Position="ToastPosition.BottomRight"
+                            Timeout="8"
+                            WarningIcon="warning"
+                            ShowCloseButton="false"
+                            MaxToastCount="5"
+                            RemoveToastsOnNavigation="true"
+                            PauseProgressOnHover="true" />
+        </div>
+    </div>
+    <div class="row">
+        <div class="col-md-4">
+            <div class="me-lg-auto mt-2 h3">Create User</div>
+            <form>
+                <div class="form-outline mb-4">
+                    <input type="text" autoComplete="off" id="username" @bind="username" class="form-control" />
+                    <label class="form-label" for="username">Username</label>
+                </div>
+
+                <div class="form-outline mb-4">
+                    <input type="password" autoComplete="off" id="Password" @bind="password" class="form-control" />
+                    <label class="form-label" for="Password">Password</label>
+                </div>
+
+                <div class="form-outline mb-4">
+                    <button id="createuser" type="button" @onclick="Createuser" class="btn-primary btn">Create</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <br>
+    @*<div class="h3">User: @GetUsername() </div>*@
+    <br>
+    <div class="testsContainer">
+        <table class="table table-bordered">
+            <thead class="thead-dark">
+            <th scope="col">
+                <div>ID</div>
+            </th>
+            <th scope="col">
+                <div>Email</div>
+            </th>
+            @*        <th scope="col">
+            <div>Password</div>
+            </th>*@
+            </thead>
+            @{
+                var users = getAllUsers().Result;
+                foreach (var item in users)
+                {
+                    if (item is not null)
+                    {
+                        <tr>
+                            <td>
+                                <div>
+                                    @item.UserId
+                                </div>
+                            </td>
+                            <td>
+                                <div>
+                                    @item.UserName
+                                </div>
+                            </td>
+                            <td>
+                                <div>
+                                    <button id="@item.UserId" class="btn-danger btn" @onclick="@((args) => Deleteuser(item.UserId))">Delete</button>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                }
+            }
+        </table>
+    </div>
+</div>
+
+@code {
+    public static string username = null!;
+    public static string password = null!;
+
+    public async Task<List<User>> getAllUsers()
+    {
+        return await userService.GetAllUsers();
+    }
+
+    public void LogOut()
+    {
+        // Old behavior retained for traceability:
+        // UserService.signUserOut();
+        userService.SignUserOut();
+        NavManager.NavigateTo("/");
+    }
+
+    public void KillChromium()
+    {
+        OSHelper.KillChromium();
+    }
+
+    public async Task Createuser()
+    {
+        if (username == null || username.Length == 0)
+        {
+            ToastService.ShowError("Please enter a username");
+            return;
+        }
+
+        if (password == null || password.Length == 0)
+        {
+            ToastService.ShowError("Please enter a password");
+            return;
+        }
+
+        if (await userService.CreateNewUser(username, password, EFDataAccessLibrary.Enums.UserTypes.TestUser))
+        {
+            await InvokeAsync(StateHasChanged);
+            ToastService.ShowInfo("User has been added");
+        }
+        else
+        {
+            ToastService.ShowError("Username already in use");
+        }
+    }
+
+    public async Task Deleteuser(Guid id)
+    {
+        await userService.DeleteUser(id);
+        await InvokeAsync(StateHasChanged);
+        ToastService.ShowSuccess("User has been deleted");
+    }
+
+    public string GetUsername()
+    {
+        // Old behavior retained for traceability:
+        // return UserService.GetUsername();
+        return userService.GetUsername();
+    }
+}
+;
