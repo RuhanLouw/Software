@@ -136,7 +136,13 @@ namespace ASA110_Test_Jig.Startup_Procedures
                     _logger.LogInformation(ex, "Login Exception");
                 }
             }
-            return  true;
+
+            // Old behavior retained for traceability:
+            // even after every retry failed, the method still returned success.
+            // return true;
+
+            _logger.LogError("Frequency tuning failed after all retry attempts");
+            return false;
         }
 
         private static int GetOffset(float temperature, FrequencyAndPowerLevels frequencyAndPowerLevels, JSONConfiguration jSONConfiguration)

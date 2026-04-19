@@ -156,6 +156,14 @@ namespace Core.Repositories
             };
         }
 
+        public async Task<SerialNumber?> GetNextSerialNumberOrNull()
+        {
+            using (var ctx = await _dbContextFactory.CreateDbContextAsync())
+            {
+                return await ctx.SerialNumbers.Where(x => x.SerialNumberWrittenToOTP == false && x.SerialNumberFetched == false).FirstOrDefaultAsync();
+            };
+        }
+
         public async Task<int> GetUnusedSerialNumbersCount()
         {
             using (var ctx = await _dbContextFactory.CreateDbContextAsync())

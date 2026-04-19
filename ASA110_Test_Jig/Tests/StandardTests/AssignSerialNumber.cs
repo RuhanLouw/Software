@@ -43,8 +43,11 @@ namespace ASA110_Test_Jig.Tests.StandardTests
             {
                 _logger.LogInformation("Assign new serial number");
 
-                var newSerialNumber = await _repo.GetNextSerialNumber();
-                var newKeyNumber = await _repo.GetNextSerialNumber();
+                // Old behavior retained for traceability:
+                // the code fetched two "next" rows, then wrote one key to the unit and a different key to the DB.
+                // var newSerialNumber = await _repo.GetNextSerialNumber();
+                // var newKeyNumber = await _repo.GetNextSerialNumber();
+                var newSerialNumber = await _repo.GetNextSerialNumberOrNull();
 
                 if (newSerialNumber == null)
                 {
@@ -63,7 +66,9 @@ namespace ASA110_Test_Jig.Tests.StandardTests
 
                 _stlinkHelper.GenerateSerializationFile(newSerialNumber.SerialNo, newSerialNumber.Pac, newSerialNumber.Key, configurationData, _jsonConfiguration.FilePaths.SerilizeDeviceFile);
 
-                if (!_stlinkHelper.WriteFileToFlashAsync(_jsonConfiguration.FilePaths.SerilizeDeviceFile, _jsonConfiguration.FlashLocations.FlashSerialNumberAddress).Result)
+                // Old behavior retained for traceability:
+                // if (!_stlinkHelper.WriteFileToFlashAsync(_jsonConfiguration.FilePaths.SerilizeDeviceFile, _jsonConfiguration.FlashLocations.FlashSerialNumberAddress).Result)
+                if (!await _stlinkHelper.WriteFileToFlashAsync(_jsonConfiguration.FilePaths.SerilizeDeviceFile, _jsonConfiguration.FlashLocations.FlashSerialNumberAddress))
                 {
                     //Unable to write serial number to flash
                     test.Result = "Error occured while writing serial number to flash";
@@ -73,7 +78,9 @@ namespace ASA110_Test_Jig.Tests.StandardTests
 
                 testInfo.SerialNumber = newSerialNumber.SerialNo;
                 testInfo.Pac = newSerialNumber.Pac;
-                testInfo.Key = newKeyNumber.Key;
+                // Old behavior retained for traceability:
+                // testInfo.Key = newKeyNumber.Key;
+                testInfo.Key = newSerialNumber.Key;
 
                 try
                 {
@@ -94,7 +101,9 @@ namespace ASA110_Test_Jig.Tests.StandardTests
                             File.Delete(_jsonConfiguration.FilePaths.StLinkOutputFile);
                         }
 
-                        _stlinkHelper.GetInfoAsync(_jsonConfiguration.FlashLocations.OTPSerialNumberAddress, _jsonConfiguration.FilePaths.StLinkOutputFile).Wait();
+                        // Old behavior retained for traceability:
+                        // _stlinkHelper.GetInfoAsync(_jsonConfiguration.FlashLocations.OTPSerialNumberAddress, _jsonConfiguration.FilePaths.StLinkOutputFile).Wait();
+                        await _stlinkHelper.GetInfoAsync(_jsonConfiguration.FlashLocations.OTPSerialNumberAddress, _jsonConfiguration.FilePaths.StLinkOutputFile);
 
                         if (!File.Exists(_jsonConfiguration.FilePaths.StLinkOutputFile))
                         {
@@ -188,7 +197,9 @@ namespace ASA110_Test_Jig.Tests.StandardTests
                     _stlinkHelper.GenerateSerializationFile(test.SerialNumber, test.Pac, test.Key, configuration, _jsonConfiguration.FilePaths.SerilizeDeviceFile);
 
 
-                    if (_stlinkHelper.WriteFileToFlashAsync(_jsonConfiguration.FilePaths.SerilizeDeviceFile, _jsonConfiguration.FlashLocations.FlashSerialNumberAddress).Result)
+                    // Old behavior retained for traceability:
+                    // if (_stlinkHelper.WriteFileToFlashAsync(_jsonConfiguration.FilePaths.SerilizeDeviceFile, _jsonConfiguration.FlashLocations.FlashSerialNumberAddress).Result)
+                    if (await _stlinkHelper.WriteFileToFlashAsync(_jsonConfiguration.FilePaths.SerilizeDeviceFile, _jsonConfiguration.FlashLocations.FlashSerialNumberAddress))
                     {
                         //Serial number copied to flash. Read the serial number back to verify it was the correct one written
                         if (File.Exists(_jsonConfiguration.FilePaths.StLinkOutputFile))
@@ -196,7 +207,9 @@ namespace ASA110_Test_Jig.Tests.StandardTests
                             File.Delete(_jsonConfiguration.FilePaths.StLinkOutputFile);
                         }
 
-                        _stlinkHelper.GetInfoAsync(_jsonConfiguration.FlashLocations.FlashSerialNumberAddress, _jsonConfiguration.FilePaths.StLinkOutputFile).Wait();
+                        // Old behavior retained for traceability:
+                        // _stlinkHelper.GetInfoAsync(_jsonConfiguration.FlashLocations.FlashSerialNumberAddress, _jsonConfiguration.FilePaths.StLinkOutputFile).Wait();
+                        await _stlinkHelper.GetInfoAsync(_jsonConfiguration.FlashLocations.FlashSerialNumberAddress, _jsonConfiguration.FilePaths.StLinkOutputFile);
                         var readSerial = _stlinkHelper.GetInfoFromFile(_jsonConfiguration.FilePaths.StLinkOutputFile).SerialNumber;
 
                         if (readSerial.Equals(test.SerialNumber))

@@ -50,55 +50,54 @@ namespace Core.Helpers
 
         public async Task GetInfoAsync(string address, string outputPath)
         {
-            var cancellationTokenSource = new CancellationTokenSource();
-
             var errors = new StringBuilder();
             var output = new StringBuilder();
             var command = CliWrap.Cli.Wrap("sudo")
                  .WithArguments(new[] { "st-flash", "--reset", "read", outputPath, address, "32" })
                  .WithStandardErrorPipe(PipeTarget.ToStringBuilder(errors))
                  .WithStandardOutputPipe(PipeTarget.ToStringBuilder(output));
-            var commandTask = command.ExecuteAsync(cancellationTokenSource.Token);
 
-            Console.WriteLine($"St link errors {errors.ToString()}");
+            // Old behavior retained for traceability:
+            // the code only waited for the first completed task, so a fast command failure could be treated as success.
+            // var cancellationTokenSource = new CancellationTokenSource();
+            // var commandTask = command.ExecuteAsync(cancellationTokenSource.Token);
+            // var timeoutTask = Task.Delay(30_000);
+            // var completedTask = await Task.WhenAny(commandTask, timeoutTask);
+            // if (completedTask == timeoutTask)
+            // {
+            //     cancellationTokenSource.Cancel();
+            //     Log.Error("STlink timeout occurred");
+            //     throw new STLinkTimeoutException(command.ToString());
+            // }
 
-            Console.WriteLine($"St link errors {output.ToString()}");
+            await ExecuteCommandWithTimeoutAsync(command, 30_000);
 
-            //Set the timeout to 30 seconds
-            var timeoutTask = Task.Delay(30_000);
-
-            var completedTask = await Task.WhenAny(commandTask, timeoutTask);
-
-            if (completedTask == timeoutTask)
-            {
-                cancellationTokenSource.Cancel();
-                Log.Error("STlink timeout occurred");
-                throw new STLinkTimeoutException(command.ToString());
-            }
+            Log.Debug("ST-Link read errors: " + errors.ToString());
+            Log.Debug("ST-Link read output: " + output.ToString());
         }
 
         public async Task<bool> EraseFlashAsync()
         {
-            var cancellationTokenSource = new CancellationTokenSource();
             var errors = new StringBuilder();
             try
             {
                 var command = CliWrap.Cli.Wrap("sudo")
                  .WithArguments(new[] { "st-flash", "--freq=8000", "erase", "0x08000000", "262144" })
                  .WithStandardErrorPipe(PipeTarget.ToStringBuilder(errors));
-                var commandTask = command.ExecuteAsync(cancellationTokenSource.Token);
 
-                //Set the timeout to 30 seconds
-                var timeoutTask = Task.Delay(30_000);
+                // Old behavior retained for traceability:
+                // var cancellationTokenSource = new CancellationTokenSource();
+                // var commandTask = command.ExecuteAsync(cancellationTokenSource.Token);
+                // var timeoutTask = Task.Delay(30_000);
+                // var completedTask = await Task.WhenAny(commandTask, timeoutTask);
+                // if (completedTask == timeoutTask)
+                // {
+                //     cancellationTokenSource.Cancel();
+                //     Log.Error("STlink timeout occurred");
+                //     throw new STLinkTimeoutException(command.ToString());
+                // }
 
-                var completedTask = await Task.WhenAny(commandTask, timeoutTask);
-
-                if (completedTask == timeoutTask)
-                {
-                    cancellationTokenSource.Cancel();
-                    Log.Error("STlink timeout occurred");
-                    throw new STLinkTimeoutException(command.ToString());
-                }
+                await ExecuteCommandWithTimeoutAsync(command, 30_000);
 
                 return true;
             }
@@ -111,26 +110,26 @@ namespace Core.Helpers
 
         public async Task<bool> EraseCredentialFlashAsync()
         {
-            var cancellationTokenSource = new CancellationTokenSource();
             var errors = new StringBuilder();
             try
             {
                 var command = CliWrap.Cli.Wrap("sudo")
                  .WithArguments(new[] { "st-flash", "--freq=8000", "erase", "0x0803F000", "2048" })
                  .WithStandardErrorPipe(PipeTarget.ToStringBuilder(errors));
-                var commandTask = command.ExecuteAsync(cancellationTokenSource.Token);
 
-                //Set the timeout to 30 seconds
-                var timeoutTask = Task.Delay(30_000);
+                // Old behavior retained for traceability:
+                // var cancellationTokenSource = new CancellationTokenSource();
+                // var commandTask = command.ExecuteAsync(cancellationTokenSource.Token);
+                // var timeoutTask = Task.Delay(30_000);
+                // var completedTask = await Task.WhenAny(commandTask, timeoutTask);
+                // if (completedTask == timeoutTask)
+                // {
+                //     cancellationTokenSource.Cancel();
+                //     Log.Error("STlink timeout occurred");
+                //     throw new STLinkTimeoutException(command.ToString());
+                // }
 
-                var completedTask = await Task.WhenAny(commandTask, timeoutTask);
-
-                if (completedTask == timeoutTask)
-                {
-                    cancellationTokenSource.Cancel();
-                    Log.Error("STlink timeout occurred");
-                    throw new STLinkTimeoutException(command.ToString());
-                }
+                await ExecuteCommandWithTimeoutAsync(command, 30_000);
 
                 return true;
             }
@@ -145,30 +144,30 @@ namespace Core.Helpers
         {
             var errors = new StringBuilder();
             var output = new StringBuilder();
-            var cancellationTokenSource = new CancellationTokenSource();
             try
             {
                 var command = CliWrap.Cli.Wrap("sudo")
                                  .WithArguments(new[] { "st-flash", "--connect-under-reset", "--freq=8000", "write", filePath, address })
                                  .WithStandardErrorPipe(PipeTarget.ToStringBuilder(errors))
                                  .WithStandardOutputPipe(PipeTarget.ToStringBuilder(output));
-                var commandTask = command.ExecuteAsync(cancellationTokenSource.Token);
 
-                //Set the timeout to 60 seconds
-                var timeoutTask = Task.Delay(60_000);
+                // Old behavior retained for traceability:
+                // var cancellationTokenSource = new CancellationTokenSource();
+                // var commandTask = command.ExecuteAsync(cancellationTokenSource.Token);
+                // var timeoutTask = Task.Delay(60_000);
+                // var completedTask = await Task.WhenAny(commandTask, timeoutTask);
+                // if (completedTask == timeoutTask)
+                // {
+                //     cancellationTokenSource.Cancel();
+                //     Log.Error("STlink timeout occurred");
+                //     throw new STLinkTimeoutException(command.ToString());
+                // }
 
-                var completedTask = await Task.WhenAny(commandTask, timeoutTask);
+                await ExecuteCommandWithTimeoutAsync(command, 60_000);
 
                 Log.Debug("Errors:" + errors.ToString());
-
                 Log.Debug("Output:" + output.ToString());
 
-                if (completedTask == timeoutTask)
-                {
-                    cancellationTokenSource.Cancel();
-                    Log.Error("STlink timeout occurred");
-                    throw new STLinkTimeoutException(command.ToString());
-                }
                 return true;
             }
             catch (Exception ex) when (!(ex is STLinkTimeoutException))
@@ -176,6 +175,23 @@ namespace Core.Helpers
                 Log.Error(ex.Message);
                 return false;
             }
+        }
+
+        private static async Task ExecuteCommandWithTimeoutAsync(Command command, int timeoutMilliseconds)
+        {
+            using var cancellationTokenSource = new CancellationTokenSource();
+            var commandTask = command.ExecuteAsync(cancellationTokenSource.Token);
+            var timeoutTask = Task.Delay(timeoutMilliseconds);
+            var completedTask = await Task.WhenAny(commandTask, timeoutTask);
+
+            if (completedTask == timeoutTask)
+            {
+                cancellationTokenSource.Cancel();
+                Log.Error("STlink timeout occurred");
+                throw new STLinkTimeoutException(command.ToString());
+            }
+
+            await commandTask;
         }
 
         public DeviceInformation GetInfoFromFile(string filePath)

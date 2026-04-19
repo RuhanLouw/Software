@@ -28,6 +28,7 @@
 @using Core.ConfigurationData.TestConfiguration;
 @inject IOptions<FilePaths> FilePathsOptions;
 @*@implements IAsyncDisposable*@
+@implements IDisposable
 
 <link href="/ASA110_Test_Jig.styles.css" rel="stylesheet">
 @*<link href="/css/TestJig.css" rel="stylesheet">*@
@@ -121,6 +122,8 @@
     private List<TestResultDTO> tests = new List<TestResultDTO>();
     private static volatile bool stopThread = false;
     private volatile bool firstTimeRender = true;
+    private bool gpioMonitoringStarted = false;
+    private Task? gpioMonitoringTask;
 
     private string deviceFirmwarePath = "";
 
@@ -153,10 +156,20 @@
             // Refresh the UI to reflect changes
             await InvokeAsync(StateHasChanged);
 
-            // Start the monitoring thread
-            stopThread = false;
-            var monitoringTask = Task.Run(() => monitorGPIO());
-            await monitoringTask;
+            // Old behavior retained for traceability:
+            // the render lifecycle awaited the long-running monitor loop.
+            // stopThread = false;
+            // var monitoringTask = Task.Run(() => monitorGPIO());
+            // await monitoringTask;
+
+            // Start the monitoring thread without binding the component render lifecycle to the lifetime of the GPIO loop.
+            if (!gpioMonitoringStarted)
+            {
+                stopThread = false;
+                gpioMonitoringStarted = true;
+                SharedStates.GPIOMonitoringTask = true;
+                gpioMonitoringTask = Task.Run(() => monitorGPIO());
+            }
         }
     }
 
@@ -291,5 +304,11 @@
         {
             _logger.LogError(ex.ToString());
         }
+    }
+
+    public void Dispose()
+    {
+        stopThread = true;
+        SharedStates.GPIOMonitoringTask = false;
     }
 }

@@ -535,7 +535,10 @@ namespace ASA110_Test_Jig.Orchestrator_s
 
                 _logger.LogInformation($"TEST FAILED: {test.PassedTests} | {test.TestResult} | {test.TestComplete}");
             }
-            else if (result.TestStatus == TestStatus.Passed && (result.Tests == EFDataAccessLibrary.Enums.Tests.PrintLabel || result.Tests == EFDataAccessLibrary.Enums.Tests.FFOEnableReadOutProtection))
+            // Old behavior retained for traceability:
+            // pass finalization only happened for specific named last tests.
+            // else if (result.TestStatus == TestStatus.Passed && (result.Tests == EFDataAccessLibrary.Enums.Tests.PrintLabel || result.Tests == EFDataAccessLibrary.Enums.Tests.FFOEnableReadOutProtection))
+            else if (result.TestStatus == TestStatus.Passed && IsFinalEnabledTest(result.Tests))
             {
                 //Write to test result if all of the tests passed
                 var test = await _repo.GetTestById(testToBeUpdatedId);
@@ -547,6 +550,18 @@ namespace ASA110_Test_Jig.Orchestrator_s
                 await _repo.UpdateTest(test);
             }
             return result;
+        }
+
+        private bool IsFinalEnabledTest(EFDataAccessLibrary.Enums.Tests currentTest)
+        {
+            var initializedTests = IntitializeTestResults();
+
+            if (initializedTests.Count == 0)
+            {
+                return false;
+            }
+
+            return initializedTests.Last().Tests == currentTest;
         }
         #endregion
 
