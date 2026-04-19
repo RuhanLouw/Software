@@ -75,16 +75,16 @@ namespace ASA110_Test_Jig.Tests.StandardTests
 
                 _logger.LogInformation("------------------------------------ok up to here-----------------------------------");
 
-                if (ProtectedVoltage > _jsonConfiguration.TestThresholds.MeasureBatteryInputVoltage.MaxValue)
+                if (ProtectedVoltage > maxValue)
                 {
-                    _logger.LogWarning("Protected voltage too HIGH: {Voltage} mV (Max: {Max})", maxValue);
+                    _logger.LogWarning("Protected voltage too HIGH: {Voltage} mV (Max: {Max})", ProtectedVoltage, maxValue);
                     testResult.TestStatus = TestStatus.Failed;
                     testResult.Result = $"Protected voltage too high: {ProtectedVoltage}mV       2, 2,10 ";
                     await SaveFaliedTest(testID, "Protected voltage too high");
                 }
                 else if (ProtectedVoltage < minValue)
                 {
-                    _logger.LogWarning("Protected voltage too LOW: {Voltage} mV (Min: {Min})", minValue);
+                    _logger.LogWarning("Protected voltage too LOW: {Voltage} mV (Min: {Min})", ProtectedVoltage, minValue);
                     testResult.TestStatus = TestStatus.Failed;
                     testResult.Result = $"Protected voltage too low: {ProtectedVoltage}mV       2, 2,10 ";
                     await SaveFaliedTest(testID, "Protected voltage too low");
@@ -151,4 +151,3 @@ namespace ASA110_Test_Jig.Tests.StandardTests
 
     }
 }
-

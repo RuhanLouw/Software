@@ -23,6 +23,7 @@ namespace ASA110_Test_Jig.Tests.StandardTests
 {
     public class DCS01RFTransmissionPowerTXRSSI
     {
+        private static readonly TimeSpan DutyCycleStopTimeout = TimeSpan.FromSeconds(2);
         private readonly Policy RetryPolicy = Policy
                                                     .Handle<RSSIOffsetOutOfRangeException>()
                                                     .Or<DivideByZeroException>()
@@ -94,10 +95,7 @@ namespace ASA110_Test_Jig.Tests.StandardTests
                 {
                     _externalRFSerialAdapter.SendDataMessageUsingChannel(_jsonConfiguration.JigConfiguration.RFChannel);
                     _externalRFSerialAdapter.SetRFPowerLevels(20);
-                    Task asyncTask = Task.Run(async () =>
-                    {
-                        await SendMessagesAndReturnDutyCycle(cancellationTokenSource.Token, _externalRFSerialAdapter); // Replace this with your async operation
-                    });
+                    Task sendLoopTask = SendMessagesAndReturnDutyCycle(cancellationTokenSource.Token, _externalRFSerialAdapter);
 
                     try
                     {
@@ -107,7 +105,13 @@ namespace ASA110_Test_Jig.Tests.StandardTests
                         var temp = _phoenixSerialAdapter.GetSlowCurrentMeasurement();
 
                         cancellationTokenSource.Cancel();
-                        asyncTask.Wait();
+                        var completedTask = await Task.WhenAny(sendLoopTask, Task.Delay(DutyCycleStopTimeout));
+                        if (completedTask != sendLoopTask)
+                        {
+                            throw new TimeoutException("Duty-cycle send loop did not stop after cancellation.");
+                        }
+
+                        await sendLoopTask;
 
                         newtestResults.ImaxTX22 = temp + _jsonConfiguration.TestThresholds.RFTransmissionPower.RFTransmissionCurrentConsumptionNormalizationValue;
 
@@ -119,7 +123,7 @@ namespace ASA110_Test_Jig.Tests.StandardTests
                     catch (Exception ex)
                     {
                         SamplingStarted = false;
-                        _logger.LogError(ex.ToString());
+                        _logger.LogError(ex, "An unknown error occurred while measuring the current consumption");
 
                         //Stop the thread
                         cancellationTokenSource.Cancel();
@@ -128,6 +132,11 @@ namespace ASA110_Test_Jig.Tests.StandardTests
                         test.TestStatus = TestStatus.Failed;
                         //return test;
                     }
+                }
+
+                if (test.TestStatus == TestStatus.Failed)
+                {
+                    return test;
                 }
 
                 if (newtestResults.ImaxTX22 < _jsonConfiguration.TestThresholds.RFTransmissionPower.RFTransmissionMinCurrentConsumption)
@@ -233,12 +242,16 @@ namespace ASA110_Test_Jig.Tests.StandardTests
                 try
                 {
                     rfAdapter.SendDataMessageUsingChannelWithoutWaitingForResponse(_jsonConfiguration.JigConfiguration.RFChannel);
-                    //rfAdapter.SendDataMessage();
-                    Thread.Sleep(100);
+                    await Task.Delay(100, cancellationToken);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    break;
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogError(ex.ToString());
+                    _logger.LogError(ex, "Duty-cycle send loop failed");
+                    throw;
                 }
             }
         }

@@ -60,7 +60,7 @@ namespace ASA110_Test_Jig.Tests.DCS01Tests
 
                 int ProtectedVoltage = Convert.ToInt32(_internalRFSerialAdapter.Get3V3Voltage());
 
-                testResults.DCS01BattInpVoltage = ProtectedVoltage + _jsonConfiguration.TestThresholds.DCS01MeasureBatteryInputVoltage.Normalization;
+                testResults.DCS01BattInpVoltage = ProtectedVoltage + _jsonConfiguration.TestThresholds.DCS01MeasureProtectedInputVoltage.Normalization;
                 
 
                 _logger.LogInformation("Raw Protected voltage reading: {Voltage} mV", ProtectedVoltage);
@@ -69,21 +69,21 @@ namespace ASA110_Test_Jig.Tests.DCS01Tests
 
                 _logger.LogInformation("Protected voltage: {Voltage} mV", ProtectedVoltage);
 
-                int minValue = _jsonConfiguration.TestThresholds.DCS01MeasureBatteryInputVoltage.MinValue;
-                int maxValue = _jsonConfiguration.TestThresholds.DCS01MeasureBatteryInputVoltage.MaxValue;
+                int minValue = _jsonConfiguration.TestThresholds.DCS01MeasureProtectedInputVoltage.MinValue;
+                int maxValue = _jsonConfiguration.TestThresholds.DCS01MeasureProtectedInputVoltage.MaxValue;
 
                 _logger.LogInformation("------------------------------------ok up to here-----------------------------------");
 
-                if (ProtectedVoltage > _jsonConfiguration.TestThresholds.MeasureBatteryInputVoltage.MaxValue)
+                if (ProtectedVoltage > maxValue)
                 {
-                    _logger.LogWarning("Protected voltage too HIGH: {Voltage} mV (Max: {Max})", maxValue);
+                    _logger.LogWarning("Protected voltage too HIGH: {Voltage} mV (Max: {Max})", ProtectedVoltage, maxValue);
                     testResult.TestStatus = TestStatus.Failed;
                     testResult.Result = $"Protected voltage too high: {ProtectedVoltage}mV       2, 2,10 ";
                     await SaveFaliedTest(testID, "Protected voltage too high");
                 }
                 else if (ProtectedVoltage < minValue)
                 {
-                    _logger.LogWarning("Protected voltage too LOW: {Voltage} mV (Min: {Min})", minValue);
+                    _logger.LogWarning("Protected voltage too LOW: {Voltage} mV (Min: {Min})", ProtectedVoltage, minValue);
                     testResult.TestStatus = TestStatus.Failed;
                     testResult.Result = $"Protected voltage too low: {ProtectedVoltage}mV       2, 2,10 ";
                     await SaveFaliedTest(testID, "Protected voltage too low");

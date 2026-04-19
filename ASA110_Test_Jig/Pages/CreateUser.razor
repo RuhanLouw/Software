@@ -6,7 +6,6 @@
 @using EFDataAccessLibrary.Models;
 @using Core.Helpers;
 @inject NavigationManager NavManager
-@inject NavigationManager NavManager
 @inject IJSRuntime JsRuntime
 @inject IToastService ToastService
 @inject UserService userService;
@@ -72,8 +71,16 @@
             <div>Password</div>
             </th>*@
             </thead>
-            @{
-                var users = getAllUsers().Result;
+            @if (!usersLoaded)
+            {
+                <tr>
+                    <td colspan="3">
+                        <div>Loading users...</div>
+                    </td>
+                </tr>
+            }
+            else
+            {
                 foreach (var item in users)
                 {
                     if (item is not null)
@@ -105,10 +112,23 @@
 @code {
     public static string username = null!;
     public static string password = null!;
+    private List<User> users = new();
+    private bool usersLoaded;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadUsersAsync();
+    }
 
     public async Task<List<User>> getAllUsers()
     {
         return await userService.GetAllUsers();
+    }
+
+    private async Task LoadUsersAsync()
+    {
+        users = await getAllUsers();
+        usersLoaded = true;
     }
 
     public void LogOut()
@@ -140,6 +160,7 @@
 
         if (await userService.CreateNewUser(username, password, EFDataAccessLibrary.Enums.UserTypes.TestUser))
         {
+            await LoadUsersAsync();
             await InvokeAsync(StateHasChanged);
             ToastService.ShowInfo("User has been added");
         }
@@ -152,6 +173,7 @@
     public async Task Deleteuser(Guid id)
     {
         await userService.DeleteUser(id);
+        await LoadUsersAsync();
         await InvokeAsync(StateHasChanged);
         ToastService.ShowSuccess("User has been deleted");
     }

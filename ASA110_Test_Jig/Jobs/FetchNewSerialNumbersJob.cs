@@ -58,19 +58,31 @@ namespace ASA110_Test_Jig.Jobs
                         var json = JsonConvert.SerializeObject(RemotePayload, Formatting.Indented);
                         var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
 
-                        var response = client.PostAsync("", content).Result;
+                        var response = await client.PostAsync("", content);
                         _logger.LogDebug("API response status code: " + response.StatusCode.ToString());
 
                         if (response.IsSuccessStatusCode)
                         {
-                            string jsonString = response.Content.ReadAsStringAsync().Result;
+                            string jsonString = await response.Content.ReadAsStringAsync();
 
                             var responseContent = JsonConvert.DeserializeObject<FetchSerialNumberDTO[]>(jsonString);
 
-                            _logger.LogInformation($"Fetched {responseContent.Length} from the remote DB from {responseContent.First().SerialNo} to {responseContent.Last().SerialNo}");
-
-                            if (responseContent != null)
+                            if (responseContent == null)
                             {
+                                _logger.LogWarning("Response could not be deserialized. Response: {Response}", jsonString);
+                            }
+                            else if (responseContent.Length == 0)
+                            {
+                                _logger.LogWarning("Remote serial number fetch returned no rows.");
+                            }
+                            else
+                            {
+                                _logger.LogInformation(
+                                    "Fetched {Count} from the remote DB from {FirstSerial} to {LastSerial}",
+                                    responseContent.Length,
+                                    responseContent.First().SerialNo,
+                                    responseContent.Last().SerialNo);
+
                                 foreach (var SerializationInfo in responseContent)
                                 {
                                     try
@@ -90,18 +102,15 @@ namespace ASA110_Test_Jig.Jobs
                                     }
                                     catch (Exception ex)
                                     {
-                                        _logger.LogError($"Unable to add info: {SerializationInfo}", ex);
+                                        _logger.LogError(ex, "Unable to add serialization info {@SerializationInfo}", SerializationInfo);
                                     }
                                 }
-                            }
-                            else
-                            {
-                                _logger.LogWarning($"Response could not be deserialized.  \n Response: {jsonString}");
                             }
                         }
                         else
                         {
-                            _logger.LogWarning($"Fetch serial numbers error \n Status code: {response.StatusCode} \n Response: {response.Content}");
+                            var errorResponse = await response.Content.ReadAsStringAsync();
+                            _logger.LogWarning("Fetch serial numbers error. Status code: {StatusCode} Response: {Response}", response.StatusCode, errorResponse);
                         }
 
                     }
@@ -113,7 +122,7 @@ namespace ASA110_Test_Jig.Jobs
             }
             catch (Exception ex)
             {
-                _logger.LogError($"Fetch new serial numbers exception", ex);
+                _logger.LogError(ex, "Fetch new serial numbers exception");
                 
             }
             _logger.LogInformation("Fetch new serial numbers job stopped");
